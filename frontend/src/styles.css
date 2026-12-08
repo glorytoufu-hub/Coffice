@@ -310,3 +310,122 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
   .stats-grid, .owner-stats { grid-template-columns: 1fr; }
   .dashboard-section-heading { flex-direction: column; }
 }
+
+.cafe-card:focus-visible { outline: 2px solid #667b52; outline-offset: 3px; }
+.detail-page { min-height: 100vh; padding-bottom: 30px; background: #f8f7f2; }
+.detail-topbar { min-height: 70px; padding: 12px 7.1%; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid rgba(37,44,36,.09); background: #fff; }
+.detail-content { width: min(940px, 90%); margin: 35px auto 55px; overflow: hidden; border: 1px solid rgba(37,44,36,.09); border-radius: 8px; background: #fff; box-shadow: 0 12px 35px rgba(37,44,36,.045); }
+.detail-photo, .detail-photo-placeholder { width: 100%; height: clamp(190px, 32vw, 340px); object-fit: cover; }
+.detail-photo-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; color: #667b52; background: #ebece1; }
+.detail-photo-placeholder span { color: rgba(37,44,36,.52); font-size: 11px; }
+.detail-main { padding: clamp(20px, 5vw, 42px); }
+.detail-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.detail-title-row h1 { margin: 7px 0 9px; color: #252c24; font: 500 clamp(30px, 5vw, 42px) "Playfair Display", Georgia, serif; }
+.detail-address { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: rgba(37,44,36,.58); font-size: 12px; line-height: 1.65; }
+.detail-address svg { flex: 0 0 auto; margin-top: 1px; color: #667b52; }
+.detail-favorite { flex: 0 0 auto; margin-top: 4px; }
+.detail-favorite.is-favorite { color: #bd634a; border-color: #e8c3b9; background: #fff7f4; }
+.detail-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin: 25px 0; }
+.detail-facts > div { min-width: 0; display: grid; align-content: start; gap: 7px; padding: 13px; border-radius: 5px; background: #f4f4ef; }
+.detail-facts span { color: rgba(37,44,36,.52); font-size: 9px; }
+.detail-facts strong { overflow-wrap: anywhere; color: #252c24; font-size: 11px; line-height: 1.5; }
+.detail-description, .detail-section { margin-top: 28px; }
+.detail-description h2, .detail-section h2, .detail-section-heading h2 { margin: 0 0 10px; color: #252c24; font: 500 23px "Playfair Display", Georgia, serif; }
+.detail-description p, .detail-muted { margin: 0; color: rgba(37,44,36,.67); font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
+.detail-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-chips .facility-chip { gap: 5px; min-height: 28px; font-size: 10px; }
+.detail-promotions { display: grid; gap: 8px; }
+.detail-promotions .promotion-strip { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px 14px; font-size: 11px; }
+.detail-promotions small { color: rgba(37,44,36,.55); font-size: 9px; }
+.detail-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.detail-section-heading h2 { margin-bottom: 0; }
+.detail-section-heading > span { color: rgba(37,44,36,.52); font-size: 10px; }
+.detail-section .map-frame { height: 330px; }
+.directions-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: #667b52; font-size: 11px; font-weight: 600; text-decoration: none; }
+.detail-reviews { margin-top: 36px; padding-top: 27px; border-top: 1px solid rgba(37,44,36,.1); }
+.detail-reviews .detail-section-heading { align-items: center; margin-bottom: 18px; }
+.detail-reviews .eyebrow { margin-bottom: 7px; }
+.detail-reviews .detail-section-heading h2 { font-size: 25px; }
+.review-total { color: rgba(37,44,36,.5); font-size: 10px; }
+.rating-label { display: grid; gap: 6px; color: #526642; font-size: 11px; font-weight: 600; }
+.rating-input { display: flex; align-items: center; gap: 4px; }
+.rating-star { display: grid; place-items: center; padding: 2px; border: 0; background: transparent; color: #c9c7bc; cursor: pointer; }
+.rating-star.selected { color: #b57d35; }
+.rating-star:disabled { cursor: default; }
+.detail-page > .loading-state { min-height: 50vh; }
+
+@media (max-width: 680px) {
+  .detail-topbar { padding: 12px 5%; }
+  .detail-topbar .brand { font-size: 18px; }
+  .detail-topbar .brand-mark { width: 31px; height: 31px; }
+  .detail-content { width: 92%; margin: 20px auto 35px; }
+  .detail-main { padding: 20px 16px; }
+  .detail-title-row { flex-direction: column; }
+  .detail-favorite { margin-top: 0; }
+  .detail-facts { grid-template-columns: 1fr; gap: 7px; margin: 18px 0; }
+  .detail-facts > div { grid-template-columns: 100px 1fr; align-items: center; padding: 10px; }
+  .detail-section .map-frame { height: 280px; }
+  .detail-promotions .promotion-strip { align-items: flex-start; flex-direction: column; }
+}
+
+.booking-panel { padding: 18px; border: 1px solid rgba(37,44,36,.1); border-radius: 7px; background: #f7f7f1; }
+.booking-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; color: #667b52; }
+.booking-panel-heading h2 { margin: 5px 0 0; color: #252c24; font: 500 23px "Playfair Display", Georgia, serif; }
+.booking-form, .booking-checkout { display: grid; gap: 16px; }
+.booking-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.booking-fields label, .booking-form > label { display: grid; gap: 7px; color: #526642; font-size: 11px; font-weight: 600; }
+.booking-fields label > span { display: flex; align-items: center; gap: 6px; }
+.booking-fields input, .booking-fields select, .quantity-control input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid rgba(37,44,36,.16); border-radius: 4px; background: #fff; color: #252c24; font: inherit; }
+.booking-menu-section h3, .booking-checkout h3 { margin: 0 0 10px; color: #252c24; font-size: 14px; }
+.booking-menu-section h3 small { display: block; margin-top: 4px; color: rgba(37,44,36,.55); font-size: 10px; font-weight: 400; }
+.booking-menu-list, .booking-order-items { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.booking-menu-row, .booking-order-items li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 11px; border: 1px solid rgba(37,44,36,.08); border-radius: 4px; background: #fff; }
+.booking-menu-row > div:first-child { display: grid; gap: 3px; }
+.booking-menu-row .category-label { font-size: 8px; }
+.booking-menu-row strong { color: #252c24; font-size: 11px; }
+.booking-menu-row small, .booking-order-items li { color: rgba(37,44,36,.6); font-size: 10px; }
+.quantity-control { display: flex; align-items: center; gap: 5px; }
+.quantity-control button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgba(37,44,36,.15); border-radius: 4px; background: #fff; color: #526642; cursor: pointer; }
+.quantity-control input { width: 54px; min-height: 30px; padding: 4px; text-align: center; }
+.booking-live-total { display: grid; grid-template-columns: 1fr auto; gap: 8px 15px; padding: 13px 0; border-top: 1px solid rgba(37,44,36,.1); border-bottom: 1px solid rgba(37,44,36,.1); color: rgba(37,44,36,.62); font-size: 10px; }
+.booking-live-total strong { color: #252c24; text-align: right; }
+.booking-live-total b { padding-top: 8px; border-top: 1px solid rgba(37,44,36,.1); color: #252c24; font-size: 12px; }
+.booking-live-total b:last-child { text-align: right; }
+.booking-checkout dl { display: grid; gap: 8px; margin: 0; }
+.booking-checkout dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 10px; }
+.booking-checkout dt { color: rgba(37,44,36,.57); }
+.booking-checkout dd { margin: 0; color: #252c24; font-weight: 600; text-align: right; }
+.booking-order-items li strong { color: #252c24; font-size: 10px; white-space: nowrap; }
+.booking-success { display: flex; align-items: flex-start; gap: 12px; padding: 15px; border-radius: 5px; background: #eaf1e4; color: #526642; }
+.booking-success p { margin: 5px 0 10px; color: rgba(37,44,36,.67); font-size: 11px; }
+.workspace-owner-grid { display: grid; gap: 20px; }
+.owner-menu-list { display: grid; gap: 8px; margin-top: 15px; }
+.owner-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(37,44,36,.1); border-radius: 5px; background: #fff; }
+.owner-menu-row > div:first-child { display: grid; gap: 4px; }
+.owner-menu-row strong { color: #252c24; font-size: 12px; }
+.owner-menu-row small { color: rgba(37,44,36,.6); font-size: 10px; }
+.owner-menu-row.is-unavailable { opacity: .58; }
+.booking-list { display: grid; gap: 12px; }
+.booking-card { padding: 15px; border: 1px solid rgba(37,44,36,.1); border-radius: 6px; background: #fff; }
+.booking-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.booking-card-heading > div { display: grid; gap: 5px; }
+.booking-card-heading strong { color: #252c24; font-size: 13px; }
+.booking-card-heading span:not(.booking-status), .booking-customer { color: rgba(37,44,36,.57); font-size: 10px; }
+.booking-customer { margin: 0 0 9px; }
+.booking-facts { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0; }
+.booking-facts span { padding: 5px 8px; border-radius: 20px; background: #f2f3ed; color: #526642; font-size: 9px; }
+.booking-status { flex: 0 0 auto; padding: 5px 8px; border-radius: 20px; background: #f7edd6; color: #8a651f; font-size: 9px; font-weight: 700; }
+.booking-status.status-confirmed, .booking-status.status-completed { background: #eaf1e4; color: #526642; }
+.booking-status.status-rejected { background: #fae9e4; color: #a55340; }
+.booking-total { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(37,44,36,.1); color: rgba(37,44,36,.6); font-size: 10px; }
+.booking-total strong { color: #252c24; font-size: 12px; }
+.booking-actions { margin-top: 12px; }
+.booking-stats { margin-bottom: 20px; }
+.success-banner { margin: 10px 0; padding: 10px 12px; border-radius: 4px; background: #eaf1e4; color: #526642; font-size: 11px; }
+
+@media (max-width: 680px) {
+  .booking-panel { padding: 14px; }
+  .booking-fields { grid-template-columns: 1fr; }
+  .booking-card-heading, .owner-menu-row { align-items: flex-start; }
+  .owner-menu-row { flex-direction: column; }
+}

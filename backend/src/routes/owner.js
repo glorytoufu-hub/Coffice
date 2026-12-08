@@ -3,9 +3,62 @@ import pool from "../db.js";
 import { authenticate, requireRole } from "../auth.js";
 import { saveCafe } from "../cafes.js";
 import { asyncRoute, HttpError, positiveId, requiredText, validatePromotion } from "../http.js";
+import {
+  createOwnerMenu,
+  disableOwnerMenu,
+  getOwnerBookings,
+  getOwnerMenus,
+  getOwnerWorkspaceSettings,
+  updateOwnerBookingStatus,
+  updateOwnerMenu,
+  updateOwnerWorkspaceSettings,
+} from "../workspaceBooking.js";
 
 const router = Router();
 router.use(authenticate, requireRole("cafe_owner"));
+
+router.get("/workspace-settings", asyncRoute(async (request, response) => {
+  response.json(await getOwnerWorkspaceSettings(request.user.user_id));
+}));
+
+router.put("/workspace-settings", asyncRoute(async (request, response) => {
+  response.json(await updateOwnerWorkspaceSettings(request.user.user_id, request.body));
+}));
+
+router.get("/menus", asyncRoute(async (request, response) => {
+  response.json(await getOwnerMenus(request.user.user_id));
+}));
+
+router.post("/menus", asyncRoute(async (request, response) => {
+  response.status(201).json(await createOwnerMenu(request.user.user_id, request.body));
+}));
+
+router.put("/menus/:id", asyncRoute(async (request, response) => {
+  response.json(await updateOwnerMenu(
+    request.user.user_id,
+    positiveId(request.params.id, "ID menu"),
+    request.body,
+  ));
+}));
+
+router.delete("/menus/:id", asyncRoute(async (request, response) => {
+  response.json(await disableOwnerMenu(
+    request.user.user_id,
+    positiveId(request.params.id, "ID menu"),
+  ));
+}));
+
+router.get("/bookings", asyncRoute(async (request, response) => {
+  response.json(await getOwnerBookings(request.user.user_id));
+}));
+
+router.patch("/bookings/:id/status", asyncRoute(async (request, response) => {
+  response.json(await updateOwnerBookingStatus(
+    request.user.user_id,
+    positiveId(request.params.id, "ID booking"),
+    request.body.status,
+  ));
+}));
 
 router.get("/dashboard", asyncRoute(async (request, response) => {
   const [rows] = await pool.query(
@@ -70,7 +123,8 @@ router.put("/cafe", asyncRoute(async (request, response) => {
 router.get("/promotions", asyncRoute(async (request, response) => {
   const [rows] = await pool.query(
     `SELECT p.promotion_id, p.cafe_id, c.cafe_name, p.promotion_name, p.promotion_type,
-      p.start_date, p.end_date, p.is_featured
+      DATE_FORMAT(p.start_date, '%Y-%m-%d') AS start_date,
+      DATE_FORMAT(p.end_date, '%Y-%m-%d') AS end_date, p.is_featured
     FROM promotions p JOIN cafes c ON c.cafe_id = p.cafe_id
     WHERE c.owner_user_id = ?
     ORDER BY p.start_date DESC, p.promotion_id DESC`,

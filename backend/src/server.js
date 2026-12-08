@@ -49,7 +49,7 @@ app.use((error, _request, response, _next) => {
   if (error.code === "ER_NO_SUCH_TABLE" || error.code === "ER_BAD_FIELD_ERROR") {
     console.error("Database migration belum dijalankan atau skema belum sesuai.", error.code);
     return response.status(503).json({
-      message: "Fitur akun/interaksi belum tersedia. Pastikan migration database yang disediakan telah ditinjau dan dijalankan.",
+      message: "Fitur belum tersedia karena skema database belum sesuai. Pastikan migration terkait telah ditinjau dan dijalankan.",
     });
   }
   if (error.status && (error.status < 500 || error.status === 503)) {

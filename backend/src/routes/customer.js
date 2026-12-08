@@ -2,9 +2,31 @@ import { Router } from "express";
 import pool from "../db.js";
 import { asyncRoute, HttpError, positiveId, requiredText } from "../http.js";
 import { authenticate, requireRole } from "../auth.js";
+import {
+  createCustomerBooking,
+  getCustomerBooking,
+  getCustomerBookings,
+} from "../workspaceBooking.js";
 
 const router = Router();
 router.use(authenticate, requireRole("customer"));
+
+router.get("/bookings", asyncRoute(async (request, response) => {
+  response.json(await getCustomerBookings(request.user.user_id));
+}));
+
+router.get("/bookings/:id", asyncRoute(async (request, response) => {
+  response.json(await getCustomerBooking(
+    request.user.user_id,
+    positiveId(request.params.id, "ID booking"),
+  ));
+}));
+
+router.post("/bookings", asyncRoute(async (request, response) => {
+  const cafeId = positiveId(request.body.cafe_id, "ID kafe");
+  const booking = await createCustomerBooking(request.user.user_id, cafeId, request.body);
+  response.status(201).json(booking);
+}));
 
 router.get("/favorites", asyncRoute(async (request, response) => {
   const [rows] = await pool.query(

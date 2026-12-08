@@ -13,28 +13,36 @@ import {
 } from "lucide-react";
 import {
   addFavorite,
-  deleteCustomerReview,
-  getCafeReviews,
   getCategories,
   getCafes,
   getCustomerFavorites,
-  getCustomerReview,
   getFacilities,
   getMe,
   logout,
   removeFavorite,
-  saveCustomerReview,
 } from "./api.js";
 import AuthPage from "./AuthPage.jsx";
+import CafeDetail from "./CafeDetail.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MapView from "./MapView.jsx";
 
-function CafeCard({ cafe, selected, onSelect, user, isFavorite, onFavorite, onReviews }) {
+function CafeCard({ cafe, selected, onSelect, onOpenDetail, user, isFavorite, onFavorite }) {
   const facilities = cafe.facilities || [];
   return (
     <article
       className={`cafe-card ${selected ? "cafe-card-selected" : ""}`}
-      onClick={() => onSelect(cafe)}
+      role="link"
+      tabIndex={0}
+      aria-label={`Lihat detail ${cafe.cafe_name}`}
+      onClick={() => { onSelect(cafe); onOpenDetail(cafe); }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect(cafe);
+          onOpenDetail(cafe);
+        }
+      }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -98,7 +106,7 @@ function CafeCard({ cafe, selected, onSelect, user, isFavorite, onFavorite, onRe
         <span className="text-xs font-medium text-moss">Lihat di peta</span>
         <div className="cafe-card-actions">
           <button type="button" className={`text-action ${isFavorite ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); onFavorite(cafe); }} aria-label={isFavorite ? "Hapus dari favorit" : "Simpan ke favorit"} title={user?.role === "customer" ? "Favorit" : "Login untuk menyimpan favorit"}><Heart size={16} fill={isFavorite ? "currentColor" : "none"} /></button>
-          <button type="button" className="text-action" onClick={(event) => { event.stopPropagation(); onReviews(cafe); }}>Ulasan</button>
+          <button type="button" className="text-action" onClick={(event) => { event.stopPropagation(); onOpenDetail(cafe); }}>Detail & ulasan</button>
           <ArrowUpRight size={17} className="text-moss" />
         </div>
       </div>
@@ -106,79 +114,9 @@ function CafeCard({ cafe, selected, onSelect, user, isFavorite, onFavorite, onRe
   );
 }
 
-function ReviewPanel({ cafe, user, onLogin, onClose }) {
-  const [reviews, setReviews] = useState([]);
-  const [myReview, setMyReview] = useState(null);
-  const [rating, setRating] = useState("5");
-  const [reviewText, setReviewText] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function refresh() {
-    setLoading(true);
-    setError("");
-    try {
-      const [rows, mine] = await Promise.all([
-        getCafeReviews(cafe.cafe_id),
-        user?.role === "customer" ? getCustomerReview(cafe.cafe_id) : Promise.resolve(null),
-      ]);
-      setReviews(rows);
-      setMyReview(mine);
-      setRating(String(mine?.rating || 5));
-      setReviewText(mine?.review_text || "");
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => { refresh(); }, [cafe.cafe_id, user?.user_id]);
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await saveCustomerReview(cafe.cafe_id, { rating: Number(rating), review_text: reviewText });
-      await refresh();
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove() {
-    setBusy(true);
-    setError("");
-    try {
-      await deleteCustomerReview(cafe.cafe_id);
-      setMyReview(null);
-      setRating("5");
-      setReviewText("");
-      await refresh();
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="public-reviews" aria-label={`Ulasan ${cafe.cafe_name}`}>
-      <div className="dashboard-section-heading"><div><span className="eyebrow"><span /> CERITA PENGUNJUNG</span><h2>{cafe.cafe_name}</h2><p>Rating dan pengalaman komunitas Coffice.</p></div><button className="secondary-button" onClick={onClose}>Tutup</button></div>
-      {error && <div className="error-banner" role="alert">{error}</div>}
-      {user?.role === "customer" ? (
-        <form className="review-compose" onSubmit={submit}>
-          <h3>{myReview ? "Perbarui ulasanmu" : "Bagikan pengalamanmu"}</h3>
-          <label>Rating<select value={rating} onChange={(event) => setRating(event.target.value)}>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} bintang</option>)}</select></label>
-          <label>Ulasan<textarea required minLength={2} maxLength={1000} rows={3} value={reviewText} onChange={(event) => setReviewText(event.target.value)} placeholder="Bagaimana suasana kafe ini untuk bekerja atau belajar?" /></label>
-          <div className="form-actions"><button className="primary-button" disabled={busy} type="submit">{busy ? "Menyimpan..." : myReview ? "Perbarui ulasan" : "Kirim ulasan"}</button>{myReview && <button className="secondary-button" disabled={busy} type="button" onClick={remove}>Hapus ulasan</button>}</div>
-        </form>
-      ) : !user ? <div className="login-prompt"><p>Login sebagai Customer untuk memberi rating dan menulis ulasan.</p><button className="primary-button" onClick={onLogin}>Login atau registrasi</button></div> : null}
-      {loading ? <div className="loading-state"><div className="loading-spinner" />Memuat ulasan...</div> : reviews.length ? <div className="review-list public-review-list">{reviews.map((review) => <article className="review-card" key={review.review_id}><div className="review-card-heading"><div><strong>{review.customer_username}</strong><span>{new Date(review.created_at).toLocaleDateString("id-ID")}</span></div><span className="rating-badge">★ {review.rating}/5</span></div><p>{review.review_text}</p>{review.owner_reply && <div className="owner-reply"><strong>Balasan {review.owner_username ? `@${review.owner_username}` : "Cafe Owner"}</strong><p>{review.owner_reply}</p></div>}</article>)}</div> : !error ? <div className="empty-state"><Star size={26} /><h3>Belum ada ulasan.</h3><p>Jadilah yang pertama berbagi pengalaman.</p></div> : null}
-    </section>
-  );
+function parseRoute() {
+  const cafeMatch = window.location.pathname.match(/^\/cafes\/(\d+)\/?$/);
+  return cafeMatch ? { type: "cafe", cafeId: Number(cafeMatch[1]) } : { type: "home" };
 }
 
 export default function App() {
@@ -194,9 +132,22 @@ export default function App() {
   const [filtersReady, setFiltersReady] = useState(false);
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState("home");
+  const [route, setRoute] = useState(parseRoute);
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [actionError, setActionError] = useState("");
-  const [reviewsCafe, setReviewsCafe] = useState(null);
+
+  useEffect(() => {
+    const handlePopState = () => setRoute(parseRoute());
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(path) {
+    window.history.pushState({}, "", path);
+    setRoute(parseRoute());
+    setScreen("home");
+    window.scrollTo(0, 0);
+  }
 
   useEffect(() => {
     getMe().then(({ user: currentUser }) => setUser(currentUser)).catch(() => {});
@@ -233,7 +184,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!filtersReady) return undefined;
+    if (!filtersReady || screen !== "home" || route.type !== "home") return undefined;
     let active = true;
     setLoading(true);
     setError("");
@@ -264,7 +215,7 @@ export default function App() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [search, categoryId, facilityId, filtersReady]);
+  }, [search, categoryId, facilityId, filtersReady, screen, route.type]);
 
   const featuredCount = useMemo(
     () => cafes.filter((cafe) => cafe.is_featured).length,
@@ -316,6 +267,17 @@ export default function App() {
   }
   if (screen === "dashboard" && user) {
     return <Dashboard user={user} onLogout={() => { setUser(null); setFavoriteIds([]); setScreen("home"); }} onHome={() => setScreen("home")} />;
+  }
+  if (route.type === "cafe") {
+    return (
+      <CafeDetail
+        key={route.cafeId}
+        cafeId={route.cafeId}
+        user={user}
+        onBack={() => navigate("/")}
+        onLogin={() => setScreen("login")}
+      />
+    );
   }
 
   return (
@@ -422,7 +384,7 @@ export default function App() {
             ) : cafes.length ? (
               <div className="cafe-list">
                 {cafes.map((cafe) => (
-                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} user={user} isFavorite={favoriteIds.includes(cafe.cafe_id)} onFavorite={handleFavorite} onReviews={(item) => { setSelectedCafe(item); setReviewsCafe(item); }} />
+                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} onOpenDetail={() => navigate(`/cafes/${cafe.cafe_id}`)} user={user} isFavorite={favoriteIds.includes(cafe.cafe_id)} onFavorite={handleFavorite} />
                 ))}
               </div>
             ) : !error ? (
@@ -449,7 +411,6 @@ export default function App() {
           </aside>
         </div>
 
-        {reviewsCafe && <ReviewPanel key={`${reviewsCafe.cafe_id}-${user?.user_id || "guest"}`} cafe={reviewsCafe} user={user} onLogin={() => { setAuthMode("login"); setScreen("login"); }} onClose={() => setReviewsCafe(null)} />}
         <div className="wifi-note"><div><Wifi size={19} /></div><p><strong>Catatan untuk WFC-ers</strong><br />Informasi fasilitas dan jam operasional mengikuti data yang tersedia. Hubungi kafe untuk konfirmasi terbaru sebelum berkunjung.</p></div>
       </section>
 

@@ -29,8 +29,14 @@ export const getMe = () => request("/auth/me");
 export const login = (credentials) => request("/auth/login", { method: "POST", body: credentials });
 export const register = (details) => request("/auth/register", { method: "POST", body: details });
 export const logout = () => request("/auth/logout", { method: "POST" });
+export const getCafe = (id) => request(`/cafes/${id}`);
 export const getCafeReviews = (id) => request(`/cafes/${id}/reviews`);
+export const getCafeMenus = (id) => request(`/cafes/${id}/menus`);
+export const getPromotions = () => request("/promotions");
 
+export const getCustomerBookings = () => request("/customer/bookings");
+export const getCustomerBooking = (id) => request(`/customer/bookings/${id}`);
+export const createCustomerBooking = (body) => request("/customer/bookings", { method: "POST", body });
 export const getCustomerFavorites = () => request("/customer/favorites");
 export const addFavorite = (id) => request(`/customer/favorites/${id}`, { method: "POST" });
 export const removeFavorite = (id) => request(`/customer/favorites/${id}`, { method: "DELETE" });
@@ -41,6 +47,8 @@ export const deleteCustomerReview = (id) => request(`/customer/reviews/${id}`, {
 
 export const adminApi = {
   summary: () => request("/admin/summary"),
+  bookings: () => request("/admin/bookings"),
+  bookingSummary: () => request("/admin/bookings/summary"),
   cafes: () => request("/admin/cafes"),
   saveCafe: (id, body) => request(`/admin/cafes${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body }),
   deleteCafe: (id) => request(`/admin/cafes/${id}`, { method: "DELETE" }),
@@ -61,6 +69,13 @@ export const ownerApi = {
   dashboard: () => request("/owner/dashboard"),
   cafe: () => request("/owner/cafe"),
   saveCafe: (body, editing = false) => request("/owner/cafe", { method: editing ? "PUT" : "POST", body }),
+  workspaceSettings: () => request("/owner/workspace-settings"),
+  saveWorkspaceSettings: (body) => request("/owner/workspace-settings", { method: "PUT", body }),
+  menus: () => request("/owner/menus"),
+  saveMenu: (id, body) => request(`/owner/menus${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body }),
+  disableMenu: (id) => request(`/owner/menus/${id}`, { method: "DELETE" }),
+  bookings: () => request("/owner/bookings"),
+  updateBookingStatus: (id, status) => request(`/owner/bookings/${id}/status`, { method: "PATCH", body: { status } }),
   promotions: () => request("/owner/promotions"),
   savePromotion: (id, body) => request(`/owner/promotions${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body }),
   deletePromotion: (id) => request(`/owner/promotions/${id}`, { method: "DELETE" }),

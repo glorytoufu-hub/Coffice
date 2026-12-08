@@ -23,6 +23,12 @@ import {
   ownerApi,
   removeFavorite,
 } from "./api.js";
+import {
+  AdminBookingsPanel,
+  CustomerBookingsPanel,
+  OwnerBookingsPanel,
+  OwnerWorkspacePanel,
+} from "./BookingFeatures.jsx";
 
 const EMPTY_CAFE = {
   cafe_name: "",
@@ -212,6 +218,7 @@ function AdminDashboard({ currentUser }) {
   const tabs = [
     ["summary", "Ringkasan"], ["cafes", "Kafe"], ["promotions", "Promosi"],
     ["categories", "Kategori"], ["facilities", "Fasilitas"], ["users", "Akun"],
+    ["bookings", "Booking"],
   ];
 
   async function refresh() {
@@ -265,11 +272,12 @@ function AdminDashboard({ currentUser }) {
             ["Kategori", data.summary?.category_count, Coffee],
             ["Fasilitas", data.summary?.facility_count, Heart],
           ].map(([label, value, icon]) => <StatCard key={label} label={label} value={value} icon={icon} />)}</div>}
+          {tab === "bookings" && <AdminBookingsPanel />}
           {tab === "cafes" && (
             <div className="dashboard-section">
               <div className="dashboard-section-heading"><div><h2>Daftar kafe</h2><p>Kafe lama tetap tersedia; pemilik dapat ditautkan dari sini.</p></div><button className="primary-button" onClick={() => editCafe()}><Plus size={15} /> Tambah kafe</button></div>
               {editor?.type === "cafe" && <CafeEditor key={editor.cafe?.cafe_id || "new"} initial={editor.cafe} categories={data.categories} facilities={data.facilities} owners={ownerUsers} showOwner onCancel={() => setEditor(null)} onSave={(body) => act(() => adminApi.saveCafe(editor.cafe?.cafe_id, body))} />}
-              <div className="table-wrap"><table><thead><tr><th>Kafe</th><th>Kategori</th><th>Pemilik</th><th>Alamat</th><th>Aksi</th></tr></thead><tbody>{data.cafes.map((cafe) => <tr key={cafe.cafe_id}><td>{cafe.cafe_name}</td><td>{cafe.category_name}</td><td>{cafe.owner_username || "Belum ditautkan"}</td><td>{cafe.address}</td><td><button className="icon-button" aria-label={`Edit ${cafe.cafe_name}`} onClick={() => editCafe(cafe)}><Pencil size={15} /></button><button className="icon-button danger-icon" aria-label={`Hapus ${cafe.cafe_name}`} onClick={() => window.confirm(`Hapus ${cafe.cafe_name} beserta promosi, favorit, dan ulasannya?`) && act(() => adminApi.deleteCafe(cafe.cafe_id)).catch(() => {})}><Trash2 size={15} /></button></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><thead><tr><th>Kafe</th><th>Kategori</th><th>Pemilik</th><th>Alamat</th><th>Aksi</th></tr></thead><tbody>{data.cafes.map((cafe) => <tr key={cafe.cafe_id}><td>{cafe.cafe_name}</td><td>{cafe.category_name}</td><td>{cafe.owner_username || "Belum ditautkan"}</td><td>{cafe.address}</td><td><button className="icon-button" aria-label={`Edit ${cafe.cafe_name}`} onClick={() => editCafe(cafe)}><Pencil size={15} /></button><button className="icon-button danger-icon" aria-label={`Hapus ${cafe.cafe_name}`} onClick={() => window.confirm(`Hapus ${cafe.cafe_name} beserta promosi, favorit, dan ulasannya? Kafe dengan booking tidak dapat dihapus.`) && act(() => adminApi.deleteCafe(cafe.cafe_id)).catch(() => {})}><Trash2 size={15} /></button></td></tr>)}</tbody></table></div>
             </div>
           )}
           {tab === "promotions" && (
@@ -335,7 +343,7 @@ function OwnerDashboard({ currentUser }) {
   return (
     <section className="dashboard-content">
       <div className="dashboard-heading"><div><span className="eyebrow"><span /> RUANG PEMILIK KAFE</span><h1>Selamat datang, {currentUser.username}.</h1><p>Kelola profil kafe dan tanggapi cerita pelanggan.</p></div><Store size={30} /></div>
-      <div className="dashboard-tabs">{[["summary", "Ringkasan"], ["cafe", "Kafe saya"], ["promotions", "Promosi"], ["reviews", "Ulasan"]].map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <div className="dashboard-tabs">{[["summary", "Ringkasan"], ["cafe", "Kafe saya"], ["promotions", "Promosi"], ["reviews", "Ulasan"], ["workspace", "Workspace & menu"], ["bookings", "Booking"]].map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}</div>
       <ErrorNotice>{error}</ErrorNotice>
       {loading ? <div className="loading-state"><div className="loading-spinner" />Memuat data...</div> : (
         <>
@@ -343,6 +351,8 @@ function OwnerDashboard({ currentUser }) {
           {tab === "cafe" && <div className="dashboard-section">{cafe ? <CafeEditor key={cafe.cafe_id} initial={cafe} categories={categories} facilities={facilities} onCancel={() => setTab("summary")} onSave={(body) => run(() => ownerApi.saveCafe(body, true))} /> : <CafeEditor key="new-owner-cafe" categories={categories} facilities={facilities} onCancel={() => setTab("summary")} onSave={(body) => run(() => ownerApi.saveCafe(body))} />}</div>}
           {tab === "promotions" && <div className="dashboard-section"><div className="dashboard-section-heading"><div><h2>Promosi kafe</h2><p>Promosi Owner tidak dapat mengaktifkan label unggulan.</p></div><button className="primary-button" onClick={() => setEditingPromotion({ promotion: null })}><Plus size={15} /> Tambah promosi</button></div>{editingPromotion && <PromotionEditor key={editingPromotion.promotion?.promotion_id || "new-owner-promo"} initial={editingPromotion.promotion} onCancel={() => setEditingPromotion(null)} onSave={(body) => run(async () => { await ownerApi.savePromotion(editingPromotion.promotion?.promotion_id, body); setEditingPromotion(null); })} />}<div className="table-wrap"><table><thead><tr><th>Promosi</th><th>Jenis</th><th>Periode</th><th>Aksi</th></tr></thead><tbody>{promotions.map((promo) => <tr key={promo.promotion_id}><td>{promo.promotion_name}</td><td>{promo.promotion_type || "—"}</td><td>{promo.start_date?.slice(0, 10) || "—"} – {promo.end_date?.slice(0, 10) || "—"}</td><td><button className="icon-button" aria-label={`Edit ${promo.promotion_name}`} onClick={() => setEditingPromotion({ promotion: promo })}><Pencil size={15} /></button><button className="icon-button danger-icon" aria-label={`Hapus ${promo.promotion_name}`} onClick={() => window.confirm("Hapus promosi ini?") && run(() => ownerApi.deletePromotion(promo.promotion_id))}><Trash2 size={15} /></button></td></tr>)}</tbody></table></div></div>}
           {tab === "reviews" && <div className="dashboard-section"><h2>Ulasan pelanggan</h2>{reviews.length ? <div className="review-list">{reviews.map((review) => <OwnerReview key={review.review_id} review={review} onSave={(reply) => run(() => ownerApi.reply(review.review_id, reply))} onDelete={() => run(() => ownerApi.deleteReply(review.review_id))} />)}</div> : <div className="empty-state"><MessageSquareText size={28} /><h3>Belum ada ulasan.</h3><p>Ulasan pelanggan untuk kafe milikmu akan muncul di sini.</p></div>}</div>}
+          {tab === "workspace" && <OwnerWorkspacePanel hasCafe={Boolean(dashboard?.registered)} />}
+          {tab === "bookings" && <OwnerBookingsPanel hasCafe={Boolean(dashboard?.registered)} />}
         </>
       )}
     </section>
@@ -398,9 +408,9 @@ function CustomerDashboard({ currentUser }) {
   return (
     <section className="dashboard-content">
       <div className="dashboard-heading"><div><span className="eyebrow"><span /> RUANG CUSTOMER</span><h1>Hai, {currentUser.username}.</h1><p>Simpan tempat favorit dan lihat ulasan yang pernah kamu bagikan.</p></div><Heart size={30} /></div>
-      <div className="dashboard-tabs"><button className={tab === "favorites" ? "active" : ""} onClick={() => setTab("favorites")}>Favorit ({favorites.length})</button><button className={tab === "reviews" ? "active" : ""} onClick={() => setTab("reviews")}>Ulasan saya ({reviews.length})</button></div>
+      <div className="dashboard-tabs"><button className={tab === "favorites" ? "active" : ""} onClick={() => setTab("favorites")}>Favorit ({favorites.length})</button><button className={tab === "reviews" ? "active" : ""} onClick={() => setTab("reviews")}>Ulasan saya ({reviews.length})</button><button className={tab === "bookings" ? "active" : ""} onClick={() => setTab("bookings")}>Booking</button></div>
       <ErrorNotice>{error}</ErrorNotice>
-      {loading ? <div className="loading-state"><div className="loading-spinner" />Memuat data...</div> : tab === "favorites" ? favorites.length ? <div className="dashboard-list">{favorites.map((cafe) => <article className="saved-cafe" key={cafe.cafe_id}><div><span className="category-label">{cafe.category_name}</span><h3>{cafe.cafe_name}</h3><p>{cafe.address}</p><span className="info-chip">{cafe.price_range || "Kisaran harga belum tersedia"}</span></div><button className="secondary-button" onClick={() => unfavorite(cafe.cafe_id)}><Heart size={15} /> Hapus favorit</button></article>)}</div> : <div className="empty-state"><Heart size={28} /><h3>Belum ada tempat favorit.</h3><p>Jelajahi daftar kafe dan simpan spot yang menarik.</p></div> : reviews.length ? <div className="review-list">{reviews.map((review) => <article className="review-card" key={review.review_id}><div className="review-card-heading"><div><strong>{review.cafe_name}</strong><span>{new Date(review.updated_at).toLocaleDateString("id-ID")}</span></div><span className="rating-badge">★ {review.rating}/5</span></div><p>{review.review_text}</p>{review.owner_reply && <div className="owner-reply"><strong>Balasan Cafe Owner</strong><p>{review.owner_reply}</p></div>}<button className="secondary-button small-button" onClick={() => removeReview(review.cafe_id)}><Trash2 size={14} /> Hapus ulasan</button></article>)}</div> : <div className="empty-state"><MessageSquareText size={28} /><h3>Belum ada ulasan.</h3><p>Kamu bisa memberi rating dan ulasan pada halaman utama.</p></div>}
+      {loading ? <div className="loading-state"><div className="loading-spinner" />Memuat data...</div> : tab === "bookings" ? <CustomerBookingsPanel /> : tab === "favorites" ? favorites.length ? <div className="dashboard-list">{favorites.map((cafe) => <article className="saved-cafe" key={cafe.cafe_id}><div><span className="category-label">{cafe.category_name}</span><h3>{cafe.cafe_name}</h3><p>{cafe.address}</p><span className="info-chip">{cafe.price_range || "Kisaran harga belum tersedia"}</span></div><button className="secondary-button" onClick={() => unfavorite(cafe.cafe_id)}><Heart size={15} /> Hapus favorit</button></article>)}</div> : <div className="empty-state"><Heart size={28} /><h3>Belum ada tempat favorit.</h3><p>Jelajahi daftar kafe dan simpan spot yang menarik.</p></div> : reviews.length ? <div className="review-list">{reviews.map((review) => <article className="review-card" key={review.review_id}><div className="review-card-heading"><div><strong>{review.cafe_name}</strong><span>{new Date(review.updated_at).toLocaleDateString("id-ID")}</span></div><span className="rating-badge">★ {review.rating}/5</span></div><p>{review.review_text}</p>{review.owner_reply && <div className="owner-reply"><strong>Balasan Cafe Owner</strong><p>{review.owner_reply}</p></div>}<button className="secondary-button small-button" onClick={() => removeReview(review.cafe_id)}><Trash2 size={14} /> Hapus ulasan</button></article>)}</div> : <div className="empty-state"><MessageSquareText size={28} /><h3>Belum ada ulasan.</h3><p>Kamu bisa memberi rating dan ulasan pada halaman utama.</p></div>}
     </section>
   );
 }

@@ -4,21 +4,18 @@ Coffice adalah direktori kafe ramah Work From Cafe di Pangkalpinang. Frontend Re
 
 ## Status database dan migration
 
-Audit pada database `wfc_spot` menemukan lima tabel lama: `cafes`, `cafe_facilities`, `categories`, `facilities`, dan `promotions`. Database tersebut belum memiliki akun, kepemilikan kafe, favorit, atau ulasan. Tidak ada perubahan langsung yang dilakukan pada database.
+Database aktif `wfc_spot` memiliki tabel awal (`cafes`, `cafe_facilities`, `categories`, `facilities`, `promotions`), tabel autentikasi/interaksi (`users`, `favorites`, `reviews`), serta tabel booking (`workspace_menus`, `workspace_bookings`, `workspace_booking_items`). Tabel `cafes` juga memiliki kolom `owner_user_id`, `workspace_hourly_rate`, dan `workspace_capacity`. `backend/database/schema.sql` adalah skema awal, bukan dump lengkap skema aktif.
 
-Migration additive untuk autentikasi dan interaksi tersedia di:
+Migration autentikasi dan booking tersedia di:
 
-`backend/database/migrations/20261208_auth_favorites_reviews.sql`
+- `backend/database/migrations/20261208_auth_favorites_reviews.sql`
+- `backend/database/migrations/20261208_workspace_bookings.sql`
 
-Sebelum mengaktifkan fitur role:
+Kedua migration sudah diterapkan secara manual pada database aktif. Migration booking menambahkan `cafes.workspace_hourly_rate` (tarif per orang per jam) dan `cafes.workspace_capacity` (kapasitas orang), serta tabel menu, booking, dan snapshot item pesanan. Kolom workspace nullable sehingga kafe lama tetap ada dan Owner dapat mengatur nilainya sebelum membuka booking.
 
-1. Buat cadangan database `wfc_spot`.
-2. Tinjau migration SQL.
-3. Di phpMyAdmin, pilih database `wfc_spot`, lalu impor file migration di atas **satu kali**.
-4. Migration menambahkan `users`, kolom nullable `cafes.owner_user_id`, `favorites`, dan `reviews`. Data/tabel lama tidak dihapus atau diperbarui; kafe lama tetap tampil dan kepemilikannya dibiarkan kosong sampai Admin mengaitkannya.
-5. Setelah import, restart backend agar mendeteksi tabel ulasan yang baru.
+Migration tidak dijalankan otomatis saat backend dimulai. Jangan mengimpor ulang migration yang sudah diterapkan. Untuk instalasi database baru, tinjau file migration, buat backup, lalu jalankan setiap migration satu kali sesuai kebutuhan skema sebelum menjalankan fitur terkait. Restart backend setelah migration agar deteksi skema yang dicache diperbarui.
 
-Jangan mengimpor ulang file migration yang sama. Migration tidak dijalankan otomatis oleh startup backend.
+Foreign key menjaga relasi transaksi: booking membatasi penghapusan kafe atau Customer yang masih memiliki booking; item booking terhapus bersama booking induknya, sedangkan referensi menu dapat menjadi `NULL` tanpa menghilangkan snapshot nama dan harga.
 
 ## Konfigurasi dan menjalankan aplikasi
 
@@ -67,22 +64,33 @@ Script hanya membuat username `admin` dengan role Admin dan bcrypt hash. Script 
 
 ## Role dan fitur
 
-- **Admin:** ringkasan angka dari database; CRUD kafe, kategori, fasilitas, dan promosi; daftar akun serta aktivasi/nonaktivasi Customer dan Cafe Owner. Admin tidak dapat mengubah status akunnya sendiri.
-- **Cafe Owner:** registrasi mandiri; satu kafe per akun; mengubah data dan fasilitas kafenya; mengelola promosi; melihat ulasan dan mengelola balasan. Kafe yang disimpan langsung tampil publik. Admin dapat mengaitkan kafe lama kepada Owner.
-- **Customer:** registrasi mandiri; menyimpan/menghapus favorit; memberi, memperbarui, dan menghapus satu rating/ulasan per kafe; membaca ulasan dan balasan Owner.
+- **Admin:** ringkasan angka dari database; CRUD kafe, kategori, fasilitas, dan promosi; daftar akun serta aktivasi/nonaktivasi Customer dan Cafe Owner; pemantauan semua booking, status, dan nilai booking. Admin tidak dapat mengubah status akunnya sendiri maupun status booking.
+- **Cafe Owner:** registrasi mandiri; satu kafe per akun; mengubah data dan fasilitas kafenya; mengelola promosi; melihat ulasan dan mengelola balasan; mengatur tarif per orang per jam dan kapasitas workspace; menambah, mengedit, serta mengaktifkan/menonaktifkan menu makanan dan minuman; menerima, menolak, dan menyelesaikan booking kafenya.
+- **Customer:** registrasi mandiri; menyimpan/menghapus favorit; memberi, memperbarui, dan menghapus satu rating/ulasan per kafe; membaca ulasan dan balasan Owner; membuat booking workspace dan melihat riwayat booking miliknya.
 - Pengunjung publik tetap dapat mencari kafe, memilih kategori/fasilitas, melihat detail dan promosi aktif, serta memakai marker/peta dan petunjuk arah.
+
+### Workspace Booking
+
+Customer memilih tanggal, jam mulai (WIB), durasi 1–12 jam, jumlah orang, serta menu pada halaman detail kafe. Waktu mulai harus berada di masa depan dan jumlah orang tidak boleh melebihi kapasitas. Sebelum checkout ditampilkan ringkasan biaya:
+
+- Workspace: tarif per orang per jam × jumlah orang × durasi.
+- Menu: harga setiap item × jumlah item.
+
+Checkout wajib memuat minimal satu makanan dan satu minuman. Metode pembayaran yang tersedia hanya **Bayar di Tempat**; booking baru berstatus `Pending`. Backend menghitung ulang total, memeriksa kapasitas terhadap booking `Pending` dan `Confirmed` yang waktunya bertumpang-tindih, serta menyimpan snapshot tarif dan nama/harga menu agar perubahan harga berikutnya tidak mengubah transaksi lama.
+
+Status booking hanya `Pending`, `Confirmed`, `Rejected`, dan `Completed`. Owner dapat menerima atau menolak booking `Pending`, lalu menandai booking `Confirmed` sebagai `Completed`. Customer hanya melihat booking miliknya; Owner hanya melihat dan mengelola booking kafenya sendiri. Admin dapat memantau semua booking dan ringkasan transaksi, tetapi tidak mengubah status booking. Nilai ringkasan Admin tidak menghitung booking berstatus `Rejected`.
 
 Autentikasi memakai bcrypt dan JWT dalam cookie `HttpOnly`, `SameSite=Lax` dengan masa aktif delapan jam. Role selalu ditentukan dari database. Set `JWT_SECRET` sebelum menjalankan API; tanpa konfigurasi tersebut route akun menolak permintaan.
 
 ## Endpoint utama
 
-- Publik: `GET /api/cafes`, `GET /api/cafes/:id`, `GET /api/cafes/:id/reviews`, `GET /api/categories`, `GET /api/facilities`, `GET /api/promotions`.
+- Publik: `GET /api/cafes`, `GET /api/cafes/:id`, `GET /api/cafes/:id/reviews`, `GET /api/cafes/:id/menus`, `GET /api/categories`, `GET /api/facilities`, `GET /api/promotions`.
 - Akun: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
-- Admin: `/api/admin/summary`, `/cafes`, `/users`, `/categories`, `/facilities`, `/promotions` (CRUD sesuai resource; status akun melalui `PATCH /users/:id/status`).
-- Cafe Owner: `/api/owner/dashboard`, `/cafe`, `/promotions`, `/reviews`, serta `PUT/DELETE /reviews/:id/reply`.
-- Customer: `/api/customer/favorites`, `/reviews`, `/review/:cafeId`; menambah/menghapus favorit melalui `/favorites/:cafeId` dan membuat/mengubah/menghapus ulasan melalui `/reviews/:cafeId`.
+- Admin: `/api/admin/summary`, `/cafes`, `/users`, `/categories`, `/facilities`, `/promotions` (CRUD sesuai resource; status akun melalui `PATCH /api/admin/users/:id/status`); pemantauan melalui `GET /api/admin/bookings` dan `GET /api/admin/bookings/summary`.
+- Cafe Owner: `/api/owner/dashboard`, `/cafe`, `/promotions`, `/reviews`, dan `/reviews/:id/reply`; pengaturan workspace melalui `GET/PUT /api/owner/workspace-settings`; menu melalui `GET/POST /api/owner/menus` dan `PUT/DELETE /api/owner/menus/:id`; booking melalui `GET /api/owner/bookings` dan `PATCH /api/owner/bookings/:id/status`.
+- Customer: `/api/customer/favorites`, `/reviews`, `/review/:cafeId`, dan `/bookings`; membuat booking melalui `POST /api/customer/bookings`, melihat riwayat/detail melalui `GET /api/customer/bookings` dan `GET /api/customer/bookings/:id`.
 
-Semua endpoint manajemen dan interaksi memeriksa autentikasi/role serta kepemilikan data di backend. Fitur akun membutuhkan migration yang disetujui dan dijalankan secara manual.
+Semua endpoint manajemen dan interaksi memeriksa autentikasi/role serta kepemilikan data di backend. Pada instalasi baru, jalankan migration yang sesuai sebelum memakai fitur autentikasi atau booking.
 
 ## Batasan skema/data yang masih berlaku
 
@@ -94,8 +102,6 @@ Semua endpoint manajemen dan interaksi memeriksa autentikasi/role serta kepemili
 
 ## Pemeriksaan terakhir
 
-- Struktur database aktif dan foreign key lama telah diperiksa langsung tanpa mengubahnya.
-- Dependency backend/frontend terpasang dan syntax check backend berhasil.
-- `npm run build` frontend berhasil.
-- API publik diuji terhadap MySQL aktif: health check, kategori, fasilitas, dan daftar kafe berhasil; lima kafe tetap muncul.
-- Migration belum dijalankan, sehingga registrasi, login, dashboard, favorit, ulasan, dan balasan belum dapat diuji end-to-end. Setelah migration disetujui dan dijalankan, buat Admin pertama, restart backend, lalu uji masing-masing role.
+- Database aktif `wfc_spot` telah diverifikasi memiliki kolom workspace, tiga tabel booking, dan foreign key terkait.
+- Automated tests backend: `node --test backend/test/bookingRules.test.js` (**6 tes lulus**).
+- Production build frontend: `npm run build` (**berhasil**).

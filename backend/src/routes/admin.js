@@ -3,9 +3,18 @@ import pool from "../db.js";
 import { authenticate, requireRole } from "../auth.js";
 import { saveCafe } from "../cafes.js";
 import { asyncRoute, HttpError, positiveId, requiredText, validatePromotion } from "../http.js";
+import { getAdminBookingSummary, getAdminBookings } from "../workspaceBooking.js";
 
 const router = Router();
 router.use(authenticate, requireRole("admin"));
+
+router.get("/bookings/summary", asyncRoute(async (_request, response) => {
+  response.json(await getAdminBookingSummary());
+}));
+
+router.get("/bookings", asyncRoute(async (_request, response) => {
+  response.json(await getAdminBookings());
+}));
 
 router.get("/summary", asyncRoute(async (_request, response) => {
   const [rows] = await pool.query(
@@ -154,7 +163,8 @@ router.delete("/facilities/:id", asyncRoute((request, response) =>
 router.get("/promotions", asyncRoute(async (_request, response) => {
   const [rows] = await pool.query(
     `SELECT p.promotion_id, p.cafe_id, c.cafe_name, p.promotion_name, p.promotion_type,
-      p.start_date, p.end_date, p.is_featured
+      DATE_FORMAT(p.start_date, '%Y-%m-%d') AS start_date,
+      DATE_FORMAT(p.end_date, '%Y-%m-%d') AS end_date, p.is_featured
     FROM promotions p JOIN cafes c ON c.cafe_id = p.cafe_id
     ORDER BY p.start_date DESC, p.promotion_id DESC`,
   );
