@@ -2,17 +2,34 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Coffee,
+  Heart,
   MapPin,
   Search,
   SlidersHorizontal,
+  Star,
   Sparkles,
   Wifi,
   X,
 } from "lucide-react";
-import { getCategories, getCafes, getFacilities } from "./api.js";
+import {
+  addFavorite,
+  deleteCustomerReview,
+  getCafeReviews,
+  getCategories,
+  getCafes,
+  getCustomerFavorites,
+  getCustomerReview,
+  getFacilities,
+  getMe,
+  logout,
+  removeFavorite,
+  saveCustomerReview,
+} from "./api.js";
+import AuthPage from "./AuthPage.jsx";
+import Dashboard from "./Dashboard.jsx";
 import MapView from "./MapView.jsx";
 
-function CafeCard({ cafe, selected, onSelect }) {
+function CafeCard({ cafe, selected, onSelect, user, isFavorite, onFavorite, onReviews }) {
   const facilities = cafe.facilities || [];
   return (
     <article
@@ -47,6 +64,11 @@ function CafeCard({ cafe, selected, onSelect }) {
           {cafe.opening_hours || "Jam operasional belum tersedia"}
         </span>
       </div>
+      <div className="cafe-rating">
+        <Star size={14} fill={cafe.average_rating ? "currentColor" : "none"} />
+        <strong>{cafe.average_rating ?? "—"}</strong>
+        <span>{cafe.review_count || 0} ulasan</span>
+      </div>
 
       {cafe.active_promotion && (
         <div className="promotion-strip">
@@ -74,9 +96,88 @@ function CafeCard({ cafe, selected, onSelect }) {
 
       <div className="mt-5 flex items-center justify-between border-t border-ink/8 pt-4">
         <span className="text-xs font-medium text-moss">Lihat di peta</span>
-        <ArrowUpRight size={17} className="text-moss" />
+        <div className="cafe-card-actions">
+          <button type="button" className={`text-action ${isFavorite ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); onFavorite(cafe); }} aria-label={isFavorite ? "Hapus dari favorit" : "Simpan ke favorit"} title={user?.role === "customer" ? "Favorit" : "Login untuk menyimpan favorit"}><Heart size={16} fill={isFavorite ? "currentColor" : "none"} /></button>
+          <button type="button" className="text-action" onClick={(event) => { event.stopPropagation(); onReviews(cafe); }}>Ulasan</button>
+          <ArrowUpRight size={17} className="text-moss" />
+        </div>
       </div>
     </article>
+  );
+}
+
+function ReviewPanel({ cafe, user, onLogin, onClose }) {
+  const [reviews, setReviews] = useState([]);
+  const [myReview, setMyReview] = useState(null);
+  const [rating, setRating] = useState("5");
+  const [reviewText, setReviewText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function refresh() {
+    setLoading(true);
+    setError("");
+    try {
+      const [rows, mine] = await Promise.all([
+        getCafeReviews(cafe.cafe_id),
+        user?.role === "customer" ? getCustomerReview(cafe.cafe_id) : Promise.resolve(null),
+      ]);
+      setReviews(rows);
+      setMyReview(mine);
+      setRating(String(mine?.rating || 5));
+      setReviewText(mine?.review_text || "");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { refresh(); }, [cafe.cafe_id, user?.user_id]);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await saveCustomerReview(cafe.cafe_id, { rating: Number(rating), review_text: reviewText });
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteCustomerReview(cafe.cafe_id);
+      setMyReview(null);
+      setRating("5");
+      setReviewText("");
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="public-reviews" aria-label={`Ulasan ${cafe.cafe_name}`}>
+      <div className="dashboard-section-heading"><div><span className="eyebrow"><span /> CERITA PENGUNJUNG</span><h2>{cafe.cafe_name}</h2><p>Rating dan pengalaman komunitas Coffice.</p></div><button className="secondary-button" onClick={onClose}>Tutup</button></div>
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {user?.role === "customer" ? (
+        <form className="review-compose" onSubmit={submit}>
+          <h3>{myReview ? "Perbarui ulasanmu" : "Bagikan pengalamanmu"}</h3>
+          <label>Rating<select value={rating} onChange={(event) => setRating(event.target.value)}>{[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} bintang</option>)}</select></label>
+          <label>Ulasan<textarea required minLength={2} maxLength={1000} rows={3} value={reviewText} onChange={(event) => setReviewText(event.target.value)} placeholder="Bagaimana suasana kafe ini untuk bekerja atau belajar?" /></label>
+          <div className="form-actions"><button className="primary-button" disabled={busy} type="submit">{busy ? "Menyimpan..." : myReview ? "Perbarui ulasan" : "Kirim ulasan"}</button>{myReview && <button className="secondary-button" disabled={busy} type="button" onClick={remove}>Hapus ulasan</button>}</div>
+        </form>
+      ) : !user ? <div className="login-prompt"><p>Login sebagai Customer untuk memberi rating dan menulis ulasan.</p><button className="primary-button" onClick={onLogin}>Login atau registrasi</button></div> : null}
+      {loading ? <div className="loading-state"><div className="loading-spinner" />Memuat ulasan...</div> : reviews.length ? <div className="review-list public-review-list">{reviews.map((review) => <article className="review-card" key={review.review_id}><div className="review-card-heading"><div><strong>{review.customer_username}</strong><span>{new Date(review.created_at).toLocaleDateString("id-ID")}</span></div><span className="rating-badge">★ {review.rating}/5</span></div><p>{review.review_text}</p>{review.owner_reply && <div className="owner-reply"><strong>Balasan {review.owner_username ? `@${review.owner_username}` : "Cafe Owner"}</strong><p>{review.owner_reply}</p></div>}</article>)}</div> : !error ? <div className="empty-state"><Star size={26} /><h3>Belum ada ulasan.</h3><p>Jadilah yang pertama berbagi pengalaman.</p></div> : null}
+    </section>
   );
 }
 
@@ -91,6 +192,25 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filtersReady, setFiltersReady] = useState(false);
+  const [user, setUser] = useState(null);
+  const [screen, setScreen] = useState("home");
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [actionError, setActionError] = useState("");
+  const [reviewsCafe, setReviewsCafe] = useState(null);
+
+  useEffect(() => {
+    getMe().then(({ user: currentUser }) => setUser(currentUser)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (user?.role !== "customer") {
+      setFavoriteIds([]);
+      return;
+    }
+    getCustomerFavorites()
+      .then((rows) => setFavoriteIds(rows.map((cafe) => cafe.cafe_id)))
+      .catch((requestError) => setActionError(requestError.message));
+  }, [user?.user_id, user?.role]);
 
   useEffect(() => {
     let active = true;
@@ -157,6 +277,47 @@ export default function App() {
     setFacilityId("");
   }
 
+  async function handleFavorite(cafe) {
+    setActionError("");
+    if (!user) {
+      setScreen("login");
+      return;
+    }
+    if (user.role !== "customer") {
+      setActionError("Fitur Favorit hanya tersedia untuk akun Customer.");
+      return;
+    }
+    try {
+      if (favoriteIds.includes(cafe.cafe_id)) {
+        await removeFavorite(cafe.cafe_id);
+        setFavoriteIds((current) => current.filter((id) => id !== cafe.cafe_id));
+      } else {
+        await addFavorite(cafe.cafe_id);
+        setFavoriteIds((current) => [...new Set([...current, cafe.cafe_id])]);
+      }
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await logout();
+      setUser(null);
+      setFavoriteIds([]);
+      setScreen("home");
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
+  }
+
+  if (screen === "login" || screen === "register") {
+    return <AuthPage mode={screen} onModeChange={setScreen} onBack={() => setScreen("home")} onAuthenticated={(currentUser) => { setUser(currentUser); setScreen("dashboard"); }} />;
+  }
+  if (screen === "dashboard" && user) {
+    return <Dashboard user={user} onLogout={() => { setUser(null); setFavoriteIds([]); setScreen("home"); }} onHome={() => setScreen("home")} />;
+  }
+
   return (
     <main className="min-h-screen bg-cream text-ink">
       <header className="site-header">
@@ -167,7 +328,10 @@ export default function App() {
         <div className="header-note">
           <span className="live-dot" /> Panduan WFC lokal
         </div>
-        <a className="header-link" href="#explore">Jelajahi kafe <ArrowUpRight size={15} /></a>
+        <nav className="header-nav">
+          {user ? <><button className="header-link account-link" onClick={() => setScreen("dashboard")}>{user.username} · Dashboard</button><button className="header-link" onClick={handleLogout}>Logout</button></> : <><button className="header-link" onClick={() => setScreen("login")}>Login</button><button className="header-link register-link" onClick={() => setScreen("register")}>Registrasi</button></>}
+          <a className="header-link explore-link" href="#explore">Jelajahi kafe <ArrowUpRight size={15} /></a>
+        </nav>
       </header>
 
       <section className="hero-section">
@@ -239,6 +403,7 @@ export default function App() {
           )}
         </div>
 
+        {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError("")}>Tutup</button></div>}
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
@@ -257,7 +422,7 @@ export default function App() {
             ) : cafes.length ? (
               <div className="cafe-list">
                 {cafes.map((cafe) => (
-                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} />
+                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} user={user} isFavorite={favoriteIds.includes(cafe.cafe_id)} onFavorite={handleFavorite} onReviews={(item) => { setSelectedCafe(item); setReviewsCafe(item); }} />
                 ))}
               </div>
             ) : !error ? (
@@ -284,6 +449,7 @@ export default function App() {
           </aside>
         </div>
 
+        {reviewsCafe && <ReviewPanel key={`${reviewsCafe.cafe_id}-${user?.user_id || "guest"}`} cafe={reviewsCafe} user={user} onLogin={() => { setAuthMode("login"); setScreen("login"); }} onClose={() => setReviewsCafe(null)} />}
         <div className="wifi-note"><div><Wifi size={19} /></div><p><strong>Catatan untuk WFC-ers</strong><br />Informasi fasilitas dan jam operasional mengikuti data yang tersedia. Hubungi kafe untuk konfirmasi terbaru sebelum berkunjung.</p></div>
       </section>
 

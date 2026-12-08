@@ -1,69 +1,101 @@
 # Coffice
 
-Coffice adalah direktori pencarian kafe ramah Work From Cafe di Pangkalpinang. Aplikasi memakai React, Vite, Tailwind CSS, Express REST API, dan MySQL. Frontend dan backend berjalan sebagai dua aplikasi terpisah.
+Coffice adalah direktori kafe ramah Work From Cafe di Pangkalpinang. Frontend React/Vite/Tailwind dan backend REST API Express/MySQL dijalankan sebagai dua aplikasi terpisah. Peta Leaflet/OpenStreetMap dan fitur pencarian/filter publik tetap tersedia.
 
-## Menjalankan aplikasi
+## Status database dan migration
 
-Persyaratan: Node.js/npm dan MySQL 8.4 (misalnya melalui Laragon).
+Audit pada database `wfc_spot` menemukan lima tabel lama: `cafes`, `cafe_facilities`, `categories`, `facilities`, dan `promotions`. Database tersebut belum memiliki akun, kepemilikan kafe, favorit, atau ulasan. Tidak ada perubahan langsung yang dilakukan pada database.
 
-1. Buat database dari SQL yang disertakan:
+Migration additive untuk autentikasi dan interaksi tersedia di:
 
-   ```sh
-   mysql -u root -p < backend/database/schema.sql
-   ```
+`backend/database/migrations/20261208_auth_favorites_reviews.sql`
 
-   Alternatifnya, impor dump `wfc_spot (1).sql` yang diberikan melalui phpMyAdmin. Jangan menjalankan kedua opsi pada database yang sudah berisi tabel/data.
+Sebelum mengaktifkan fitur role:
 
-2. Jalankan backend di terminal pertama:
+1. Buat cadangan database `wfc_spot`.
+2. Tinjau migration SQL.
+3. Di phpMyAdmin, pilih database `wfc_spot`, lalu impor file migration di atas **satu kali**.
+4. Migration menambahkan `users`, kolom nullable `cafes.owner_user_id`, `favorites`, dan `reviews`. Data/tabel lama tidak dihapus atau diperbarui; kafe lama tetap tampil dan kepemilikannya dibiarkan kosong sampai Admin mengaitkannya.
+5. Setelah import, restart backend agar mendeteksi tabel ulasan yang baru.
 
-   ```sh
-   cd backend
-   npm install
-   ```
+Jangan mengimpor ulang file migration yang sama. Migration tidak dijalankan otomatis oleh startup backend.
 
-   Salin `.env.example` sebagai `.env`, lalu sesuaikan kredensial MySQL. Setelah itu:
+## Konfigurasi dan menjalankan aplikasi
 
-   ```sh
-   npm run dev
-   ```
+Gunakan Node.js/npm Laragon (misalnya `C:\laragon\bin\nodejs\node-v22`) dan MySQL 8.4. Pastikan folder Node Laragon ada di `PATH` Windows agar perintah `node` yang dipanggil script npm ditemukan; buka terminal baru setelah mengubah PATH.
 
-   API tersedia di `http://localhost:3001`; pemeriksaan koneksi database ada di `http://localhost:3001/api/health`.
+Siapkan `backend/.env` dengan menyalin `.env.example`. Atur kredensial MySQL dan isi `JWT_SECRET` menggunakan nilai acak minimal 32 karakter. Contoh membuat secret:
 
-3. Jalankan frontend di terminal kedua:
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-   ```sh
-   cd frontend
-   npm install
-   ```
+Jangan commit `.env` atau membagikan secret tersebut.
 
-   Opsional, salin `.env.example` menjadi `.env` untuk mengubah URL API. Kemudian:
+Terminal pertama:
 
-   ```sh
-   npm run dev
-   ```
+```powershell
+cd C:\laragon\www\Coffice\backend
+npm install
+npm start
+```
 
-   Buka alamat Vite yang ditampilkan, biasanya `http://localhost:5173`.
+API tersedia pada `http://localhost:3001`; status database dapat diperiksa di `http://localhost:3001/api/health`.
 
-## Fitur prototipe
+Terminal kedua:
 
-- Peta interaktif dengan pin koordinat kafe, pemilihan kafe dari peta atau kartu, dan tautan petunjuk arah Google Maps.
-- Pencarian berdasarkan nama, alamat, dan deskripsi; filter kategori dan fasilitas.
-- Kartu informasi lokasi, kategori, kisaran harga, jam operasional, fasilitas, deskripsi, promosi aktif, dan featured listing.
-- REST API baca untuk daftar/detail kafe, kategori, fasilitas, promosi, serta health check.
+```powershell
+cd C:\laragon\www\Coffice\frontend
+npm install
+npm run dev
+```
 
-Peta menggunakan tile OpenStreetMap yang memerlukan koneksi internet. Untuk informasi harga dan jam yang kosong, aplikasi menampilkan keterangan bahwa data belum tersedia, bukan mengarang nilai.
+Buka `http://localhost:5173`. Jika memilih host atau port frontend lain, sesuaikan `FRONTEND_ORIGIN` di `backend/.env`. URL API frontend dapat diubah melalui `VITE_API_URL` (default `http://localhost:3001/api`).
 
-## Tinjauan struktur database dan pengembangan fitur
+## Membuat akun Admin pertama
 
-Skema yang diberikan sudah menjadi fondasi relasional yang baik: `categories` ke `cafes` adalah one-to-many; `cafes` dan `facilities` terhubung many-to-many melalui `cafe_facilities`; `cafes` ke `promotions` adalah one-to-many. Primary key, foreign key, indeks relasi, pencegahan duplikasi pasangan kafe-fasilitas, serta aturan cascade/restrict telah tersedia. Koordinat latitude/longitude memungkinkan penempatan kafe di peta.
+Admin tidak dapat dibuat melalui registrasi publik. Setelah migration dijalankan dan backend `.env` terhubung ke database, dari terminal PowerShell pada folder `backend` jalankan:
 
-Skema saat ini mendukung direktori, pencarian teks, kategori, filter fasilitas, kisaran harga sebagai teks, dan promosi/featured listing dengan rentang tanggal. Namun ada beberapa batasan yang perlu diketahui:
+```powershell
+$secure = Read-Host "Password Admin" -AsSecureString
+$env:ADMIN_INITIAL_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+npm run create-admin
+Remove-Item Env:ADMIN_INITIAL_PASSWORD
+```
 
-- Data contoh berisi lima kafe dan semuanya berkategori Coffee Shop; `opening_hours` masih `NULL` untuk seluruh kafe.
-- Wi-Fi dan Stopkontak tersedia di tabel referensi fasilitas, tetapi belum terhubung ke kafe mana pun pada data contoh. Fasilitas kosong tidak dapat dijadikan bukti bahwa kafe tidak memilikinya.
-- `price_range` dan `opening_hours` berupa teks bebas, sehingga filter harga numerik dan jadwal per hari belum dapat diandalkan. Tambahkan nilai minimum/maksimum dan tabel jam operasional per hari untuk pencarian yang lebih akurat.
-- Koordinat disimpan sebagai angka desimal; cukup untuk marker, tetapi belum ada tipe spasial, indeks geospasial, ataupun kueri radius/jarak terdekat.
-- Belum ada foto, kontak, URL media sosial, status verifikasi, ulasan, akun pemilik, pembayaran, atau pencatatan paket promosi. Jadi fitur-fitur tersebut memerlukan kolom/tabel tambahan dan tidak tersedia dari dump saat ini.
-- Validasi `latitude`/`longitude`, keunikan nama kategori/fasilitas, serta aturan `end_date >= start_date` belum dibatasi oleh constraint. Tambahkan constraint/validasi aplikasi untuk menjaga mutu data.
+Script hanya membuat username `admin` dengan role Admin dan bcrypt hash. Script menolak jika username tersebut sudah ada, dan tidak mengubah/reset akun yang sudah ada. Login sebagai `admin` melalui tombol Login.
 
-Pengembangan berikutnya yang selaras dengan proposal: panel admin/pemilik untuk mengelola kafe dan fasilitas; jam buka terstruktur; pencarian radius dan jarak dari lokasi pengguna; foto dan detail kontak; penawaran dengan isi/diskon yang jelas; serta akun pemilik dan tabel transaksi langganan untuk promosi berbayar. Ulasan dan rating juga dapat ditambahkan, tetapi memerlukan moderasi dan tabel tersendiri.
+## Role dan fitur
+
+- **Admin:** ringkasan angka dari database; CRUD kafe, kategori, fasilitas, dan promosi; daftar akun serta aktivasi/nonaktivasi Customer dan Cafe Owner. Admin tidak dapat mengubah status akunnya sendiri.
+- **Cafe Owner:** registrasi mandiri; satu kafe per akun; mengubah data dan fasilitas kafenya; mengelola promosi; melihat ulasan dan mengelola balasan. Kafe yang disimpan langsung tampil publik. Admin dapat mengaitkan kafe lama kepada Owner.
+- **Customer:** registrasi mandiri; menyimpan/menghapus favorit; memberi, memperbarui, dan menghapus satu rating/ulasan per kafe; membaca ulasan dan balasan Owner.
+- Pengunjung publik tetap dapat mencari kafe, memilih kategori/fasilitas, melihat detail dan promosi aktif, serta memakai marker/peta dan petunjuk arah.
+
+Autentikasi memakai bcrypt dan JWT dalam cookie `HttpOnly`, `SameSite=Lax` dengan masa aktif delapan jam. Role selalu ditentukan dari database. Set `JWT_SECRET` sebelum menjalankan API; tanpa konfigurasi tersebut route akun menolak permintaan.
+
+## Endpoint utama
+
+- Publik: `GET /api/cafes`, `GET /api/cafes/:id`, `GET /api/cafes/:id/reviews`, `GET /api/categories`, `GET /api/facilities`, `GET /api/promotions`.
+- Akun: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
+- Admin: `/api/admin/summary`, `/cafes`, `/users`, `/categories`, `/facilities`, `/promotions` (CRUD sesuai resource; status akun melalui `PATCH /users/:id/status`).
+- Cafe Owner: `/api/owner/dashboard`, `/cafe`, `/promotions`, `/reviews`, serta `PUT/DELETE /reviews/:id/reply`.
+- Customer: `/api/customer/favorites`, `/reviews`, `/review/:cafeId`; menambah/menghapus favorit melalui `/favorites/:cafeId` dan membuat/mengubah/menghapus ulasan melalui `/reviews/:cafeId`.
+
+Semua endpoint manajemen dan interaksi memeriksa autentikasi/role serta kepemilikan data di backend. Fitur akun membutuhkan migration yang disetujui dan dijalankan secara manual.
+
+## Batasan skema/data yang masih berlaku
+
+- Database awal memiliki lima kafe contoh, semuanya kategori Coffee Shop; jam operasional semua masih kosong.
+- Fasilitas Wi-Fi dan Stopkontak ada di tabel referensi, tetapi belum memiliki relasi pada data contoh.
+- `price_range` dan `opening_hours` masih teks bebas. Foto, kontak, penyimpanan unggahan, dan jam buka terstruktur belum didukung skema.
+- Koordinat decimal dipakai untuk marker Leaflet, bukan pencarian radius berindeks geospasial.
+- Data contoh promosi memiliki periode tanggal yang telah lewat; endpoint promosi publik hanya menampilkan promosi aktif.
+
+## Pemeriksaan terakhir
+
+- Struktur database aktif dan foreign key lama telah diperiksa langsung tanpa mengubahnya.
+- Dependency backend/frontend terpasang dan syntax check backend berhasil.
+- `npm run build` frontend berhasil.
+- API publik diuji terhadap MySQL aktif: health check, kategori, fasilitas, dan daftar kafe berhasil; lima kafe tetap muncul.
+- Migration belum dijalankan, sehingga registrasi, login, dashboard, favorit, ulasan, dan balasan belum dapat diuji end-to-end. Setelah migration disetujui dan dijalankan, buat Admin pertama, restart backend, lalu uji masing-masing role.
