@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import { MapPin } from "lucide-react";
+import { hasValidCoordinates } from "./nearby.js";
 
 const cafeIcon = L.divIcon({
   className: "cafe-marker",
@@ -13,12 +14,30 @@ const cafeIcon = L.divIcon({
 function MapFocus({ cafe }) {
   const map = useMap();
   useEffect(() => {
-    if (cafe) map.flyTo([Number(cafe.latitude), Number(cafe.longitude)], 15, { duration: 0.7 });
+    if (hasValidCoordinates(cafe)) {
+      map.flyTo([Number(cafe.latitude), Number(cafe.longitude)], 15, { duration: 0.7 });
+    }
   }, [cafe, map]);
   return null;
 }
 
-export default function MapView({ cafes, selectedCafe, onSelect }) {
+function FitNearbyLocations({ cafes, userLocation }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!hasValidCoordinates(userLocation)) return;
+    const points = [
+      [Number(userLocation.latitude), Number(userLocation.longitude)],
+      ...cafes
+        .filter(hasValidCoordinates)
+        .map((cafe) => [Number(cafe.latitude), Number(cafe.longitude)]),
+    ];
+    map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 14 });
+  }, [cafes, map, userLocation]);
+  return null;
+}
+
+export default function MapView({ cafes, selectedCafe, onSelect, userLocation = null }) {
+  const mappableCafes = cafes.filter(hasValidCoordinates);
   return (
     <div className="map-frame">
       <MapContainer
@@ -32,7 +51,8 @@ export default function MapView({ cafes, selectedCafe, onSelect }) {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <MapFocus cafe={selectedCafe} />
-        {cafes.map((cafe) => (
+        <FitNearbyLocations cafes={cafes} userLocation={userLocation} />
+        {mappableCafes.map((cafe) => (
           <Marker
             key={cafe.cafe_id}
             position={[Number(cafe.latitude), Number(cafe.longitude)]}
@@ -51,6 +71,15 @@ export default function MapView({ cafes, selectedCafe, onSelect }) {
             </Popup>
           </Marker>
         ))}
+        {hasValidCoordinates(userLocation) && (
+          <CircleMarker
+            center={[Number(userLocation.latitude), Number(userLocation.longitude)]}
+            radius={8}
+            pathOptions={{ color: "#fff", weight: 3, fillColor: "#3478c8", fillOpacity: 1 }}
+          >
+            <Popup>Lokasi Anda saat ini</Popup>
+          </CircleMarker>
+        )}
       </MapContainer>
       <div className="map-caption">
         <MapPin size={14} />

@@ -76,8 +76,8 @@ router.get("/cafes", asyncRoute(async (request, response) => {
   );
   response.json(rows.map((row) => ({
     ...row,
-    latitude: Number(row.latitude),
-    longitude: Number(row.longitude),
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
     is_featured: Boolean(row.is_featured),
     average_rating: row.average_rating == null ? null : Number(row.average_rating),
     facilities: row.facility_names ? row.facility_names.split("||") : [],
@@ -147,8 +147,8 @@ router.get("/cafes/:id", asyncRoute(async (request, response) => {
   const cafe = rows[0];
   response.json({
     ...cafe,
-    latitude: Number(cafe.latitude),
-    longitude: Number(cafe.longitude),
+    latitude: cafe.latitude == null ? null : Number(cafe.latitude),
+    longitude: cafe.longitude == null ? null : Number(cafe.longitude),
     average_rating: cafe.average_rating == null ? null : Number(cafe.average_rating),
     workspace_booking_enabled: bookingSchemaAvailable,
     workspace_hourly_rate: cafe.workspace_hourly_rate == null

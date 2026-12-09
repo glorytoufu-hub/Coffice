@@ -422,6 +422,14 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 .booking-actions { margin-top: 12px; }
 .booking-stats { margin-bottom: 20px; }
 .success-banner { margin: 10px 0; padding: 10px 12px; border-radius: 4px; background: #eaf1e4; color: #526642; font-size: 11px; }
+.location-button { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 12px; border: 1px solid rgba(102,123,82,.35); border-radius: 4px; background: #edf1e8; color: #526642; font-size: 10px; font-weight: 700; cursor: pointer; }
+.location-button:hover:not(:disabled) { background: #e2e9da; }
+.location-button:disabled { opacity: .65; cursor: wait; }
+.location-spinner { animation: location-spin 1s linear infinite; }
+.location-message { margin: 10px 0 0; color: #526642; font-size: 11px; }
+.cafe-distance { display: flex; align-items: center; gap: 5px; margin-top: 9px; color: #526642; font-size: 10px; font-weight: 600; }
+.nearest-badge { display: inline-flex; align-items: center; padding: 4px 7px; border-radius: 20px; background: #e7f0dc; color: #526642; font-size: 8px; font-weight: 700; letter-spacing: .2px; }
+@keyframes location-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 680px) {
   .booking-panel { padding: 14px; }

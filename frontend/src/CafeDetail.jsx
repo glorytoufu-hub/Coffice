@@ -21,6 +21,7 @@ import {
 } from "./api.js";
 import { CustomerBookingWidget } from "./BookingFeatures.jsx";
 import MapView from "./MapView.jsx";
+import { hasValidCoordinates } from "./nearby.js";
 
 function RatingStars({ value, onChange, disabled = false }) {
   return (
@@ -338,11 +339,15 @@ export default function CafeDetail({ cafeId, user, onBack, onLogin }) {
           </section>
 
           <section className="detail-section">
-            <div className="detail-section-heading"><h2>Lokasi</h2><span>{Number(cafe.latitude).toFixed(5)}, {Number(cafe.longitude).toFixed(5)}</span></div>
-            <MapView cafes={[cafe]} selectedCafe={cafe} onSelect={setCafe} />
-            <a className="directions-link" href={`https://www.google.com/maps/dir/?api=1&destination=${cafe.latitude},${cafe.longitude}`} target="_blank" rel="noreferrer">
-              Petunjuk arah <ArrowUpRight size={15} />
-            </a>
+            <div className="detail-section-heading"><h2>Lokasi</h2><span>{hasValidCoordinates(cafe) ? `${Number(cafe.latitude).toFixed(5)}, ${Number(cafe.longitude).toFixed(5)}` : "Koordinat belum tersedia"}</span></div>
+            {hasValidCoordinates(cafe) ? (
+              <>
+                <MapView cafes={[cafe]} selectedCafe={cafe} onSelect={setCafe} />
+                <a className="directions-link" href={`https://www.google.com/maps/dir/?api=1&destination=${cafe.latitude},${cafe.longitude}`} target="_blank" rel="noreferrer">
+                  Petunjuk arah <ArrowUpRight size={15} />
+                </a>
+              </>
+            ) : <p className="detail-muted">Peta dan petunjuk arah belum tersedia karena koordinat kafe tidak dicantumkan.</p>}
           </section>
 
           <ReviewSection key={`${cafeId}-${user?.user_id || "guest"}`} cafeId={cafeId} user={user} onLogin={onLogin} onRefreshCafe={refreshCafe} />

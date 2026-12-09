@@ -3,7 +3,9 @@ import {
   ArrowUpRight,
   Coffee,
   Heart,
+  LocateFixed,
   MapPin,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Star,
@@ -25,8 +27,14 @@ import AuthPage from "./AuthPage.jsx";
 import CafeDetail from "./CafeDetail.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MapView from "./MapView.jsx";
+import {
+  formatDistanceKm,
+  getGeolocationErrorMessage,
+  hasValidCoordinates,
+  sortCafesByDistance,
+} from "./nearby.js";
 
-function CafeCard({ cafe, selected, onSelect, onOpenDetail, user, isFavorite, onFavorite }) {
+function CafeCard({ cafe, selected, onSelect, onOpenDetail, user, isFavorite, onFavorite, showDistance }) {
   const facilities = cafe.facilities || [];
   return (
     <article
@@ -51,6 +59,9 @@ function CafeCard({ cafe, selected, onSelect, onOpenDetail, user, isFavorite, on
               <span className="featured-badge">
                 <Sparkles size={12} /> Pilihan
               </span>
+            )}
+            {showDistance && cafe.distance_km !== null && cafe.is_nearest && (
+              <span className="nearest-badge">Paling Dekat</span>
             )}
             <span className="category-label">{cafe.category_name}</span>
           </div>
@@ -77,6 +88,12 @@ function CafeCard({ cafe, selected, onSelect, onOpenDetail, user, isFavorite, on
         <strong>{cafe.average_rating ?? "—"}</strong>
         <span>{cafe.review_count || 0} ulasan</span>
       </div>
+      {showDistance && (
+        <div className="cafe-distance">
+          <MapPin size={13} />
+          <span>{formatDistanceKm(cafe.distance_km)}</span>
+        </div>
+      )}
 
       {cafe.active_promotion && (
         <div className="promotion-strip">
@@ -135,6 +152,10 @@ export default function App() {
   const [route, setRoute] = useState(parseRoute);
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [actionError, setActionError] = useState("");
+  const [userLocation, setUserLocation] = useState(null);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationMessage, setLocationMessage] = useState("");
+  const [locationError, setLocationError] = useState("");
 
   useEffect(() => {
     const handlePopState = () => setRoute(parseRoute());
@@ -221,11 +242,47 @@ export default function App() {
     () => cafes.filter((cafe) => cafe.is_featured).length,
     [cafes],
   );
+  const nearbyCafes = useMemo(
+    () => sortCafesByDistance(cafes, userLocation),
+    [cafes, userLocation],
+  );
 
   function clearFilters() {
     setSearch("");
     setCategoryId("");
     setFacilityId("");
+  }
+
+  function requestUserLocation() {
+    if (!navigator.geolocation) {
+      setLocationError("Browser ini tidak mendukung fitur lokasi. Daftar kafe tetap dapat digunakan.");
+      setLocationMessage("");
+      return;
+    }
+
+    setLocationBusy(true);
+    setLocationError("");
+    setLocationMessage("");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const nextLocation = {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        };
+        if (!hasValidCoordinates(nextLocation)) {
+          setLocationError("Koordinat lokasi tidak valid. Coba perbarui lokasi kembali.");
+        } else {
+          setUserLocation(nextLocation);
+          setLocationMessage("Lokasi diperbarui. Kafe diurutkan dari yang terdekat.");
+        }
+        setLocationBusy(false);
+      },
+      (error) => {
+        setLocationError(`${getGeolocationErrorMessage(error)} Daftar kafe tetap dapat digunakan.`);
+        setLocationBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
   }
 
   async function handleFavorite(cafe) {
@@ -363,8 +420,21 @@ export default function App() {
           {(search || categoryId || facilityId) && (
             <button type="button" className="reset-button" onClick={clearFilters}>Reset</button>
           )}
+          <button
+            type="button"
+            className="location-button"
+            onClick={requestUserLocation}
+            disabled={locationBusy}
+          >
+            {locationBusy
+              ? <RefreshCw size={15} className="location-spinner" />
+              : userLocation ? <RefreshCw size={15} /> : <LocateFixed size={15} />}
+            {locationBusy ? "Mengambil lokasi..." : userLocation ? "Perbarui Lokasi" : "Gunakan Lokasi Saya"}
+          </button>
         </div>
 
+        {locationError && <div className="error-banner" role="alert">{locationError}</div>}
+        {locationMessage && <p className="location-message" role="status">{locationMessage}</p>}
         {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError("")}>Tutup</button></div>}
         {error && (
           <div className="error-banner" role="alert">
@@ -383,8 +453,8 @@ export default function App() {
               <div className="loading-state"><div className="loading-spinner" />Memuat daftar kafe...</div>
             ) : cafes.length ? (
               <div className="cafe-list">
-                {cafes.map((cafe) => (
-                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} onOpenDetail={() => navigate(`/cafes/${cafe.cafe_id}`)} user={user} isFavorite={favoriteIds.includes(cafe.cafe_id)} onFavorite={handleFavorite} />
+                {nearbyCafes.map((cafe) => (
+                  <CafeCard key={cafe.cafe_id} cafe={cafe} selected={selectedCafe?.cafe_id === cafe.cafe_id} onSelect={setSelectedCafe} onOpenDetail={() => navigate(`/cafes/${cafe.cafe_id}`)} user={user} isFavorite={favoriteIds.includes(cafe.cafe_id)} onFavorite={handleFavorite} showDistance={Boolean(userLocation)} />
                 ))}
               </div>
             ) : !error ? (
@@ -394,7 +464,7 @@ export default function App() {
 
           <aside className="map-column" aria-label="Peta lokasi kafe">
             <div className="map-heading"><div><span className="results-kicker">JELAJAHI AREA</span><h3>Temukan di peta</h3></div><span className="map-count"><MapPin size={14} /> {cafes.length} spot</span></div>
-            <MapView cafes={cafes} selectedCafe={selectedCafe} onSelect={setSelectedCafe} />
+            <MapView cafes={nearbyCafes} selectedCafe={selectedCafe} onSelect={setSelectedCafe} userLocation={userLocation} />
             {selectedCafe && (
               <div className="selected-place">
                 <div className="selected-icon"><Coffee size={17} /></div>
