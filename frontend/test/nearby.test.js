@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateDistanceKm,
+  formatCoordinate,
   formatDistanceKm,
   getGeolocationErrorMessage,
   sortCafesByDistance,
@@ -40,4 +41,10 @@ test("distance labels are readable and denied geolocation has a clear message", 
   assert.equal(formatDistanceKm(0.04), "< 0,1 km");
   assert.equal(formatDistanceKm(null), "Jarak belum tersedia");
   assert.match(getGeolocationErrorMessage({ code: 1 }), /Izin lokasi ditolak/);
+});
+
+test("coordinates display dynamically with six decimal places", () => {
+  assert.equal(formatCoordinate(-1.23456789), "-1.234568");
+  assert.equal(formatCoordinate(106.123456), "106.123456");
+  assert.equal(formatCoordinate(Number.NaN), "—");
 });

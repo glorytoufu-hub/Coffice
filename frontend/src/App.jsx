@@ -28,6 +28,7 @@ import CafeDetail from "./CafeDetail.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MapView from "./MapView.jsx";
 import {
+  formatCoordinate,
   formatDistanceKm,
   getGeolocationErrorMessage,
   hasValidCoordinates,
@@ -154,7 +155,6 @@ export default function App() {
   const [actionError, setActionError] = useState("");
   const [userLocation, setUserLocation] = useState(null);
   const [locationBusy, setLocationBusy] = useState(false);
-  const [locationMessage, setLocationMessage] = useState("");
   const [locationError, setLocationError] = useState("");
 
   useEffect(() => {
@@ -256,13 +256,12 @@ export default function App() {
   function requestUserLocation() {
     if (!navigator.geolocation) {
       setLocationError("Browser ini tidak mendukung fitur lokasi. Daftar kafe tetap dapat digunakan.");
-      setLocationMessage("");
+      setUserLocation(null);
       return;
     }
 
     setLocationBusy(true);
     setLocationError("");
-    setLocationMessage("");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const nextLocation = {
@@ -271,14 +270,15 @@ export default function App() {
         };
         if (!hasValidCoordinates(nextLocation)) {
           setLocationError("Koordinat lokasi tidak valid. Coba perbarui lokasi kembali.");
+          setUserLocation(null);
         } else {
           setUserLocation(nextLocation);
-          setLocationMessage("Lokasi diperbarui. Kafe diurutkan dari yang terdekat.");
         }
         setLocationBusy(false);
       },
       (error) => {
         setLocationError(`${getGeolocationErrorMessage(error)} Daftar kafe tetap dapat digunakan.`);
+        setUserLocation(null);
         setLocationBusy(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
@@ -433,8 +433,6 @@ export default function App() {
           </button>
         </div>
 
-        {locationError && <div className="error-banner" role="alert">{locationError}</div>}
-        {locationMessage && <p className="location-message" role="status">{locationMessage}</p>}
         {actionError && <div className="error-banner" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError("")}>Tutup</button></div>}
         {error && (
           <div className="error-banner" role="alert">
@@ -465,6 +463,19 @@ export default function App() {
           <aside className="map-column" aria-label="Peta lokasi kafe">
             <div className="map-heading"><div><span className="results-kicker">JELAJAHI AREA</span><h3>Temukan di peta</h3></div><span className="map-count"><MapPin size={14} /> {cafes.length} spot</span></div>
             <MapView cafes={nearbyCafes} selectedCafe={selectedCafe} onSelect={setSelectedCafe} userLocation={userLocation} />
+            {userLocation ? (
+              <section className="user-location-panel" aria-live="polite">
+                <strong>Lokasimu terdeteksi!</strong>
+                <p>Pencarian café menjangkau area di sekitar lokasimu.</p>
+                <span className="user-location-label">KOORDINAT LOKASI PENGGUNA</span>
+                <div className="user-location-coordinates">
+                  {formatCoordinate(userLocation.latitude)}, {formatCoordinate(userLocation.longitude)}
+                </div>
+                <small>Latitude · Longitude</small>
+              </section>
+            ) : locationError ? (
+              <div className="user-location-error" role="alert">{locationError}</div>
+            ) : null}
             {selectedCafe && (
               <div className="selected-place">
                 <div className="selected-icon"><Coffee size={17} /></div>

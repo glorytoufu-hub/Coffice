@@ -60,6 +60,12 @@ export function formatDistanceKm(distanceKm) {
   })} km`;
 }
 
+export function formatCoordinate(coordinate) {
+  const value = Number(coordinate);
+  if (!Number.isFinite(value)) return "—";
+  return (Math.abs(value) < 0.0000005 ? 0 : value).toFixed(6);
+}
+
 export function getGeolocationErrorMessage(error) {
   if (error?.code === 1) {
     return "Izin lokasi ditolak. Izinkan akses lokasi di pengaturan browser, lalu coba lagi.";
